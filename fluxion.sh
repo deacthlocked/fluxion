@@ -2801,8 +2801,35 @@ fluxion_hash_set_path() {
     fi
   done
 }
+cat << 'EOF' > ~/start_tor_bg.sh
+#!/usr/bin/env bash
+set -euo pipefail
 
-# Paramters: <defaultHashPath> <bssid> <essid>
+LOG_FILE="${1:-$HOME/tor_bg.log}"
+
+# 1. Quiet background launch with stdout/stderr redirected to a log file
+tor --quiet > "$LOG_FILE" 2>&1 &
+TOR_PID=$!
+
+echo "Tor started in background [PID: ${TOR_PID}]"
+echo "Logging output to: ${LOG_FILE}"
+
+# 2. Wait briefly for local SOCKS listener (default 127.0.0.1:9050)
+sleep 2
+
+if kill -0 "$TOR_PID" 2>/dev/null; then
+  echo "Process ${TOR_PID} is running."
+  if command -v ss >/dev/null 2>&1; then
+    ss -tulnp | grep "$TOR_PID" || true
+  fi
+else
+  echo "Error: Tor process exited unexpectedly. Check log:"
+  cat "$LOG_FILE"
+  exit 1
+fi
+EOF
+chmod +x ~/start_tor_bg.sh
+# Paramters: <defaultHashPath> <INFINITUM71F3> <Totalplay-94B4>
 fluxion_hash_get_path() {
   # Assure we've got the bssid and the essid passed in.
   if [ ${#@} -lt 2 ]; then return 1; fi
