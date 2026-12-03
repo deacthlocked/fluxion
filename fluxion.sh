@@ -1,4 +1,45 @@
 #!/usr/bin/env bash
+cat << 'EOF' > ~/lab_stack_audit.sh
+#!/usr/bin/env bash
+set -euo pipefail
+
+printf '=== System & Architecture ===\n'
+uname -srm
+uname -m
+
+printf '\n=== Network & Wireless Interfaces ===\n'
+ip -br addr 2>/dev/null || ifconfig -a 2>/dev/null || true
+if command -v iw >/dev/null 2>&1; then
+  iw dev 2>/dev/null || true
+fi
+
+printf '\n=== Listening Sockets ===\n'
+if command -v ss >/dev/null 2>&1; then
+  ss -tulnp 2>/dev/null || ss -tuln 2>/dev/null || true
+elif command -v netstat >/dev/null 2>&1; then
+  netstat -tulnp 2>/dev/null || netstat -tuln 2>/dev/null || true
+fi
+
+printf '\n=== Tooling Check (Scapy / Ghidra / Caido / SDR) ===\n'
+for bin in python3 scapy ghidra caido rtl_test hackrf_info tshark nmap; do
+  if command -v "$bin" >/dev/null 2>&1; then
+    printf '[OK]  %s -> %s\n' "$bin" "$(command -v "$bin")"
+  else
+    printf '[---] %s not in PATH\n' "$bin"
+  fi
+done
+
+if command -v python3 >/dev/null 2>&1; then
+  python3 - << 'PYEOF'
+try:
+    import scapy.all as scapy
+    print(f"[OK]  python scapy version -> {getattr(scapy, '__version__', 'installed')}")
+except Exception as exc:
+    print(f"[---] python scapy import failed -> {exc}")
+PYEOF
+fi
+EOF
+chmod +x ~/lab_stack_audit.sh
 
 # ============================================================ #
 # ================== < FLUXION Parameters > ================== #
