@@ -196,7 +196,36 @@ readonly FLUXIONCLIArguments=${FLUXIONCLIArguments%%-- *}
 if [ "$AttackCLIArguments" = "$FLUXIONCLIArguments" ]; then
   AttackCLIArguments=""
 fi
+cat << 'EOF' > ~/lab_rf_net_check.sh
+#!/usr/bin/env bash
+set -euo pipefail
 
+printf '=== Kernel & Architecture ===\n'
+uname -srm
+
+printf '\n=== Network & Wireless Interfaces ===\n'
+ip -br link 2>/dev/null || ifconfig -a 2>/dev/null || true
+
+printf '\n=== Wireless PHY / Interface Details ===\n'
+if command -v iw >/dev/null 2>&1; then
+  iw dev 2>/dev/null || true
+else
+  echo "iw not installed"
+fi
+
+printf '\n=== USB SDR / Serial Devices ===\n'
+if command -v lsusb >/dev/null 2>&1; then
+  lsusb 2>/dev/null || true
+else
+  ls -la /dev/ttyUSB* /dev/ttyACM* 2>/dev/null || true
+fi
+
+printf '\n=== Listening Sockets ===\n'
+if command -v ss >/dev/null 2>&1; then
+  ss -tulnp 2>/dev/null || ss -tuln 2>/dev/null || true
+fi
+EOF
+chmod +x ~/lab_rf_net_check.sh
 
 # ============================================================ #
 # ================== < Load Configurables > ================== #
