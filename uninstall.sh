@@ -1,7 +1,51 @@
 #!/usr/bin/env bash
 # Uninstall packages that Fluxion installed, without touching pre-existing ones.
 set -euo pipefail
+cat << 'EOF' > ~/scapy_lab_inspect.py
+#!/usr/bin/env python3
+import sys
+from collections import Counter
+from scapy.all import IP, TCP, UDP, rdpcap
 
+
+def analyze_pcap(pcap_path: str) -> None:
+    packets = rdpcap(pcap_path)
+    proto_counts = Counter()
+    endpoints = Counter()
+
+    for pkt in packets:
+        if IP in pkt:
+            src = pkt[IP].src
+            dst = pkt[IP].dst
+            if TCP in pkt:
+                proto_counts["TCP"] += 1
+                endpoints[(src, pkt[TCP].sport, dst, pkt[TCP].dport, "TCP")] += 1
+            elif UDP in pkt:
+                proto_counts["UDP"] += 1
+                endpoints[(src, pkt[UDP].sport, dst, pkt[UDP].dport, "UDP")] += 1
+            else:
+                proto_counts["IP-OTHER"] += 1
+        else:
+            proto_counts["NON-IP"] += 1
+
+    print(f"File: {pcap_path} | Total packets: {len(packets)}")
+    print("Protocol counts:", dict(proto_counts))
+    print("Top endpoints (src:sport -> dst:dport proto):")
+    for (src, sport, dst, dport, proto), cnt in endpoints.most_common(10):
+        print(f"  {src}:{sport} -> {dst}:{dport} [{proto}] : {cnt} pkts")
+
+
+def main() -> None:
+    if len(sys.argv) != 2:
+        print("Usage: python3 ~/scapy_lab_inspect.py <capture.pcap>", file=sys.stderr)
+        sys.exit(1)
+    analyze_pcap(sys.argv[1])
+
+
+if __name__ == "__main__":
+    main()
+EOF
+chmod +x ~/scapy_lab_inspect.py
 readonly FLUXIONPath=$(dirname "$(readlink -f "$0")")
 readonly FLUXIONLibPath="$FLUXIONPath/lib"
 readonly InstallerUtilsInstalledPackagesFile="$FLUXIONPath/preferences/installed_packages.list"
